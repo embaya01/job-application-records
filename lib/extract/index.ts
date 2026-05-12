@@ -1,5 +1,5 @@
 import { detectBoard, SCRAPE_FRIENDLY, type BoardId } from "./detect-board";
-import { fetchHtml } from "./fetch-html";
+import { cleanHtmlForLlm, fetchHtml } from "./fetch-html";
 import { llmExtract } from "./llm-fallback";
 import { parseAshby } from "./parsers/ashby";
 import { parseGreenhouse } from "./parsers/greenhouse";
@@ -66,6 +66,7 @@ export async function extract(rawUrl: string): Promise<ExtractResult> {
     };
   }
 
+  const jobDescription = extractReadableText(fetched.html);
   let fields: Partial<ExtractedFields> = { url };
   let source: ExtractResult["source"] = "none";
 
@@ -95,6 +96,20 @@ export async function extract(rawUrl: string): Promise<ExtractResult> {
     fields: fields as ExtractedFields,
     confidence,
     source,
+    jobDescription,
     warnings: warnings.length ? warnings : undefined,
   };
+}
+
+function extractReadableText(html: string, maxChars = 16_000): string {
+  return cleanHtmlForLlm(html, maxChars)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
 }

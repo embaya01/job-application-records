@@ -20,5 +20,6 @@ export type ExtractResult = {
   fields: ExtractedFields;
   confidence: ExtractConfidence;
   source: "parser" | "llm" | "none";
+  jobDescription?: string;
   warnings?: string[];
 };

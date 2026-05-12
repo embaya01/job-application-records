@@ -19,14 +19,12 @@ export function TopNav({ subtitle }: { subtitle?: string }) {
           )}
         </Link>
         <div className="flex items-center gap-3">
-          <a
-            href="https://github.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 text-xs text-fg-subtle hover:text-fg transition-colors font-mono"
+          <Link
+            href="/bookmarklet"
+            className="hidden sm:inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg transition-colors"
           >
-            v0.1.0
-          </a>
+            Bookmarklet
+          </Link>
           <ThemeToggle />
         </div>
       </div>

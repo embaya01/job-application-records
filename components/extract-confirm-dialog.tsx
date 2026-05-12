@@ -41,6 +41,9 @@ export function ExtractConfirmDialog({ open, onOpenChange, extracted, onSaved }:
   const [status, setStatus] = useState<Status>("applied");
   const [tags, setTags] = useState("");
   const [notes, setNotes] = useState("");
+  const [recruiterName, setRecruiterName] = useState("");
+  const [recruiterEmail, setRecruiterEmail] = useState("");
+  const [recruiterUrl, setRecruiterUrl] = useState("");
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -66,6 +69,10 @@ export function ExtractConfirmDialog({ open, onOpenChange, extracted, onSaved }:
         remote: (remote || undefined) as Remote | undefined,
         status,
         notes: notes.trim() || undefined,
+        jobDescription: extracted.jobDescription,
+        recruiterName: recruiterName.trim() || undefined,
+        recruiterEmail: recruiterEmail.trim() || undefined,
+        recruiterUrl: recruiterUrl.trim() || undefined,
         tags: tags
           .split(",")
           .map((t) => t.trim())
@@ -239,6 +246,41 @@ export function ExtractConfirmDialog({ open, onOpenChange, extracted, onSaved }:
                 className={inputClass}
               />
             </Field>
+
+            <details className="border border-border rounded-md bg-surface-2/40 group">
+              <summary className="cursor-pointer list-none px-3 py-2 text-[11px] uppercase tracking-[0.06em] text-fg-subtle font-medium hover:text-fg flex items-center justify-between">
+                Recruiter (optional)
+                <span className="text-fg-subtle group-open:rotate-180 transition-transform">▾</span>
+              </summary>
+              <div className="px-3 pb-3 pt-1 grid grid-cols-2 gap-3">
+                <Field label="Name" className="col-span-2">
+                  <input
+                    value={recruiterName}
+                    onChange={(e) => setRecruiterName(e.target.value)}
+                    placeholder="Jane Doe"
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Email">
+                  <input
+                    type="email"
+                    value={recruiterEmail}
+                    onChange={(e) => setRecruiterEmail(e.target.value)}
+                    placeholder="jane@example.com"
+                    className={cn(inputClass, "font-mono text-xs")}
+                  />
+                </Field>
+                <Field label="LinkedIn / URL">
+                  <input
+                    type="url"
+                    value={recruiterUrl}
+                    onChange={(e) => setRecruiterUrl(e.target.value)}
+                    placeholder="https://linkedin.com/in/…"
+                    className={cn(inputClass, "font-mono text-xs")}
+                  />
+                </Field>
+              </div>
+            </details>
 
             <Field label="Notes">
               <textarea

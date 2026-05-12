@@ -1,41 +1,63 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowRight, Loader2, Plus } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ExtractConfirmDialog } from "./extract-confirm-dialog";
 import { cn } from "@/lib/utils";
 import type { ExtractResult } from "@/lib/extract";
 
-export function PasteBox() {
+export function PasteBox({ prefillUrl }: { prefillUrl?: string }) {
   const [url, setUrl] = useState("");
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [extracted, setExtracted] = useState<ExtractResult | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const prefillHandled = useRef(false);
 
-  async function handleSubmit(e?: React.FormEvent) {
-    e?.preventDefault();
-    if (!url.trim()) return;
+  async function runExtract(target: string) {
     setError(null);
-
-    startTransition(async () => {
-      try {
-        const res = await fetch("/api/extract", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: url.trim() }),
-        });
-        const json = (await res.json()) as ExtractResult | { error: string };
-        if ("error" in json) {
-          setError(json.error);
-          return;
-        }
-        setExtracted(json);
-        setDialogOpen(true);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Something went wrong");
+    try {
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: target }),
+      });
+      const json = (await res.json()) as ExtractResult | { error: string };
+      if ("error" in json) {
+        setError(json.error);
+        return;
       }
+      setExtracted(json);
+      setDialogOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    }
+  }
+
+  useEffect(() => {
+    if (prefillHandled.current || !prefillUrl) return;
+    prefillHandled.current = true;
+    setUrl(prefillUrl);
+    startTransition(() => {
+      void runExtract(prefillUrl).finally(() => {
+        const next = new URLSearchParams(params.toString());
+        next.delete("addUrl");
+        const qs = next.toString();
+        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      });
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefillUrl]);
+
+  function handleSubmit(e?: React.FormEvent) {
+    e?.preventDefault();
+    const target = url.trim();
+    if (!target) return;
+    startTransition(() => void runExtract(target));
   }
 
   function handleManualOpen() {

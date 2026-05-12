@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  foreignKey,
   index,
   integer,
   pgEnum,
@@ -46,6 +47,10 @@ export const applications = pgTable(
     remote: remoteEnum("remote"),
     status: statusEnum("status").notNull().default("applied"),
     notes: text("notes"),
+    jobDescription: text("job_description"),
+    recruiterName: text("recruiter_name"),
+    recruiterEmail: text("recruiter_email"),
+    recruiterUrl: text("recruiter_url"),
     tags: text("tags")
       .array()
       .notNull()
@@ -63,8 +68,33 @@ export const applications = pgTable(
   })
 );
 
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    applicationId: uuid("application_id").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    note: text("note").notNull(),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    applicationFk: foreignKey({
+      columns: [t.applicationId],
+      foreignColumns: [applications.id],
+      name: "reminders_application_id_fk",
+    }).onDelete("cascade"),
+    dueAtIdx: index("reminders_due_at_idx").on(t.dueAt),
+    applicationIdx: index("reminders_application_id_idx").on(t.applicationId),
+  })
+);
+
 export type Application = typeof applications.$inferSelect;
 export type NewApplication = typeof applications.$inferInsert;
+export type Reminder = typeof reminders.$inferSelect;
+export type NewReminder = typeof reminders.$inferInsert;
 
 export type Status = (typeof statusEnum.enumValues)[number];
 export type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];
@@ -78,3 +108,12 @@ export const STATUSES: Status[] = [
   "rejected",
   "ghosted",
 ];
+
+export const EMPLOYMENT_TYPES: EmploymentType[] = [
+  "full_time",
+  "part_time",
+  "contract",
+  "internship",
+];
+
+export const REMOTES: Remote[] = ["onsite", "hybrid", "remote"];

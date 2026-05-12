@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Loader2, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Loader2, Mail, Trash2, User } from "lucide-react";
+import { RemindersPanel } from "./reminders-panel";
 import { StatusPill } from "./status-pill";
 import {
   deleteApplication,
@@ -12,12 +13,19 @@ import {
   STATUSES,
   type Application,
   type EmploymentType,
+  type Reminder,
   type Remote,
   type Status,
 } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 
-export function ApplicationEditor({ application }: { application: Application }) {
+export function ApplicationEditor({
+  application,
+  reminders,
+}: {
+  application: Application;
+  reminders: Reminder[];
+}) {
   const [status, setStatusValue] = useState<Status>(application.status);
   const [location, setLocation] = useState(application.location ?? "");
   const [salaryMin, setSalaryMin] = useState(application.salaryMin?.toString() ?? "");
@@ -29,6 +37,9 @@ export function ApplicationEditor({ application }: { application: Application })
   const [remote, setRemote] = useState<Remote | "">(application.remote ?? "");
   const [notes, setNotes] = useState(application.notes ?? "");
   const [tags, setTags] = useState(application.tags.join(", "));
+  const [recruiterName, setRecruiterName] = useState(application.recruiterName ?? "");
+  const [recruiterEmail, setRecruiterEmail] = useState(application.recruiterEmail ?? "");
+  const [recruiterUrl, setRecruiterUrl] = useState(application.recruiterUrl ?? "");
   const [busy, startTransition] = useTransition();
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
@@ -42,6 +53,9 @@ export function ApplicationEditor({ application }: { application: Application })
         employmentType: (employmentType || undefined) as EmploymentType | undefined,
         remote: (remote || undefined) as Remote | undefined,
         notes: notes.trim() || undefined,
+        recruiterName: recruiterName.trim() || undefined,
+        recruiterEmail: recruiterEmail.trim() || undefined,
+        recruiterUrl: recruiterUrl.trim() || undefined,
         tags: tags
           .split(",")
           .map((t) => t.trim())
@@ -178,13 +192,58 @@ export function ApplicationEditor({ application }: { application: Application })
           </div>
         </Card>
 
+        <Card title="Recruiter contact">
+          <div className="space-y-3">
+            <Field label="Name">
+              <div className="relative">
+                <User className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-fg-subtle pointer-events-none" />
+                <input
+                  value={recruiterName}
+                  onChange={(e) => setRecruiterName(e.target.value)}
+                  onBlur={save}
+                  placeholder="Jane Doe"
+                  className={cn(inputClass, "pl-8")}
+                />
+              </div>
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Email">
+                <div className="relative">
+                  <Mail className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-fg-subtle pointer-events-none" />
+                  <input
+                    type="email"
+                    value={recruiterEmail}
+                    onChange={(e) => setRecruiterEmail(e.target.value)}
+                    onBlur={save}
+                    placeholder="jane@example.com"
+                    className={cn(inputClass, "pl-8 font-mono text-xs")}
+                  />
+                </div>
+              </Field>
+              <Field label="LinkedIn / URL">
+                <div className="relative">
+                  <ExternalLink className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-fg-subtle pointer-events-none" />
+                  <input
+                    type="url"
+                    value={recruiterUrl}
+                    onChange={(e) => setRecruiterUrl(e.target.value)}
+                    onBlur={save}
+                    placeholder="https://linkedin.com/in/…"
+                    className={cn(inputClass, "pl-8 font-mono text-xs")}
+                  />
+                </div>
+              </Field>
+            </div>
+          </div>
+        </Card>
+
         <Card title="Notes">
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             onBlur={save}
             rows={8}
-            placeholder="Recruiter contact, prep notes, interview feedback…"
+            placeholder="Prep notes, interview feedback, key takeaways…"
             className={cn(inputClass, "resize-y leading-relaxed py-3")}
           />
         </Card>
@@ -214,6 +273,8 @@ export function ApplicationEditor({ application }: { application: Application })
             )}
           </div>
         </Card>
+
+        <RemindersPanel applicationId={application.id} reminders={reminders} />
 
         <button
           type="button"
