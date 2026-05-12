@@ -1,26 +1,172 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =====================================================================
+   Design tokens — PostHog/Supabase-style dashboard, dark by default,
+   light theme via .light class on <html>.
+===================================================================== */
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Surfaces (dark default) */
+  --bg: #0a0a0b;
+  --surface: #121215;
+  --surface-2: #18181c;
+  --surface-3: #1f1f24;
+  --border: #27272d;
+  --border-strong: #3a3a42;
+  --ring: #52525b;
+
+  /* Text */
+  --fg: #fafafa;
+  --fg-muted: #a1a1aa;
+  --fg-subtle: #71717a;
+
+  /* Status palette (used by pills + chart accents) */
+  --status-applied: #3b82f6;   /* blue-500 */
+  --status-screening: #f59e0b; /* amber-500 */
+  --status-interview: #8b5cf6; /* violet-500 */
+  --status-offer: #10b981;     /* emerald-500 */
+  --status-rejected: #f43f5e;  /* rose-500 */
+  --status-ghosted: #71717a;   /* zinc-500 */
+
+  /* Chart accent (foreground series) */
+  --chart-1: #fafafa;
+  --chart-grid: rgba(255, 255, 255, 0.05);
+}
+
+.light {
+  --bg: #ffffff;
+  --surface: #fafafa;
+  --surface-2: #f4f4f5;
+  --surface-3: #e8e8eb;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --ring: #a1a1aa;
+
+  --fg: #09090b;
+  --fg-muted: #52525b;
+  --fg-subtle: #71717a;
+
+  --chart-1: #09090b;
+  --chart-grid: rgba(0, 0, 0, 0.05);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+
+  --color-status-applied: var(--status-applied);
+  --color-status-screening: var(--status-screening);
+  --color-status-interview: var(--status-interview);
+  --color-status-offer: var(--status-offer);
+  --color-status-rejected: var(--status-rejected);
+  --color-status-ghosted: var(--status-ghosted);
+
+  --color-chart-1: var(--chart-1);
+
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01", "ss03";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.5;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--fg) 25%, transparent);
+  color: var(--fg);
+}
+
+/* Focus rings */
+:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--fg) 35%, transparent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Tabular numerals everywhere we show counts */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Subtle inner highlight for surfaces */
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.surface-card-inset {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* Status pill — colored chip with tinted bg + ring */
+.status-pill {
+  --c: var(--status-applied);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 7px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  border-radius: 6px;
+  color: var(--c);
+  background: color-mix(in oklab, var(--c) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 28%, transparent);
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+.status-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--c);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--c) 50%, transparent);
+  flex: none;
+}
+.status-pill[data-status="applied"]    { --c: var(--status-applied); }
+.status-pill[data-status="screening"]  { --c: var(--status-screening); }
+.status-pill[data-status="interview"]  { --c: var(--status-interview); }
+.status-pill[data-status="offer"]      { --c: var(--status-offer); }
+.status-pill[data-status="rejected"]   { --c: var(--status-rejected); }
+.status-pill[data-status="ghosted"]    { --c: var(--status-ghosted); }
+
+/* Recharts overrides */
+.recharts-cartesian-axis-tick text {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  fill: var(--fg-subtle);
+  letter-spacing: 0.02em;
+}
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: var(--chart-grid);
+}
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: transparent;
 }
