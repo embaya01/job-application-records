@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   foreignKey,
   index,
   integer,
@@ -95,6 +96,26 @@ export type Application = typeof applications.$inferSelect;
 export type NewApplication = typeof applications.$inferInsert;
 export type Reminder = typeof reminders.$inferSelect;
 export type NewReminder = typeof reminders.$inferInsert;
+
+export const csvFrequencyEnum = pgEnum("csv_frequency", ["daily", "weekly"]);
+
+export const csvSchedules = pgTable("csv_schedules", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  csvContent: text("csv_content").notNull(),
+  frequency: csvFrequencyEnum("frequency").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull(),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  lastRunImported: integer("last_run_imported"),
+  lastRunSkipped: integer("last_run_skipped"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type CsvSchedule = typeof csvSchedules.$inferSelect;
+export type NewCsvSchedule = typeof csvSchedules.$inferInsert;
+export type CsvFrequency = (typeof csvFrequencyEnum.enumValues)[number];
 
 export type Status = (typeof statusEnum.enumValues)[number];
 export type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];

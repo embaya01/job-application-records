@@ -1,4 +1,5 @@
 import { ApplicationsTable } from "@/components/applications-table";
+import { CsvImportDialog } from "@/components/csv-import-dialog";
 import { DailyCountChart } from "@/components/daily-count-chart";
 import { PasteBox } from "@/components/paste-box";
 import { RemindersStrip } from "@/components/reminders-strip";
@@ -98,8 +99,13 @@ export default async function DashboardPage({
           </div>
         )}
 
-        <div className="mb-6">
-          <PasteBox prefillUrl={prefillUrl} />
+        <div className="mb-6 flex items-start gap-3">
+          <div className="flex-1">
+            <PasteBox prefillUrl={prefillUrl} />
+          </div>
+          <div className="pt-[1px]">
+            <CsvImportDialog />
+          </div>
         </div>
 
         <div className="mb-6">

@@ -1,11 +1,13 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
-import { applications, reminders, STATUSES } from "@/lib/db/schema";
+import { applications, csvSchedules, reminders, STATUSES } from "@/lib/db/schema";
+import { parseCsv } from "@/lib/csv/parse";
+import { mapRow } from "@/lib/csv/map-row";
 
 const NewAppSchema = z.object({
   title: z.string().min(1).max(200),
@@ -164,4 +166,122 @@ export async function deleteReminder(id: string): Promise<{ ok: boolean }> {
   revalidatePath("/");
   if (row?.applicationId) revalidatePath(`/applications/${row.applicationId}`);
   return { ok: Boolean(row) };
+}
+
+/* ----- CSV import ----- */
+
+export type CsvImportResult = {
+  ok: boolean;
+  imported: number;
+  skipped: number;
+  errors: { row: number; reason: string }[];
+  error?: string;
+};
+
+/**
+ * Parse a raw CSV string and bulk-insert applications.
+ * Rows whose URL already exists in the DB are silently skipped.
+ */
+export async function importCsvContent(csvText: string): Promise<CsvImportResult> {
+  try {
+    const rawRows = parseCsv(csvText);
+    if (rawRows.length === 0) {
+      return { ok: true, imported: 0, skipped: 0, errors: [] };
+    }
+
+    const mapped = rawRows.map((r, i) => mapRow(r, i + 2)); // row 1 = header
+    const valid = mapped.filter((m) => m.ok) as Extract<typeof mapped[number], { ok: true }>[];
+    const parseErrors = mapped
+      .filter((m) => !m.ok)
+      .map((m) => (m as Extract<typeof mapped[number], { ok: false }>).error);
+
+    if (valid.length === 0) {
+      return { ok: true, imported: 0, skipped: rawRows.length, errors: parseErrors };
+    }
+
+    // Fetch URLs that already exist
+    const urls = valid.map((v) => v.data.url);
+    const existing = await db
+      .select({ url: applications.url })
+      .from(applications)
+      .where(inArray(applications.url, urls));
+    const existingUrls = new Set(existing.map((e) => e.url));
+
+    const toInsert = valid.filter((v) => !existingUrls.has(v.data.url));
+    const skippedDupes = valid.length - toInsert.length;
+
+    if (toInsert.length > 0) {
+      await db.insert(applications).values(toInsert.map((v) => v.data));
+    }
+
+    revalidatePath("/");
+    return {
+      ok: true,
+      imported: toInsert.length,
+      skipped: skippedDupes + parseErrors.length,
+      errors: parseErrors,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      imported: 0,
+      skipped: 0,
+      errors: [],
+      error: err instanceof Error ? err.message : "Import failed",
+    };
+  }
+}
+
+/* ----- CSV schedules ----- */
+
+const SaveScheduleSchema = z.object({
+  name: z.string().min(1).max(120),
+  csvContent: z.string().min(1),
+  frequency: z.enum(["daily", "weekly"]),
+});
+
+export async function saveCsvSchedule(
+  input: z.input<typeof SaveScheduleSchema>
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const parsed = SaveScheduleSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+  const { name, csvContent, frequency } = parsed.data;
+  const nextRunAt = computeNextRun(frequency);
+  try {
+    const [row] = await db
+      .insert(csvSchedules)
+      .values({ name, csvContent, frequency, nextRunAt })
+      .returning({ id: csvSchedules.id });
+    return { ok: true, id: row.id };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Insert failed" };
+  }
+}
+
+export async function deleteCsvSchedule(id: string): Promise<{ ok: boolean }> {
+  await db.delete(csvSchedules).where(eq(csvSchedules.id, id));
+  return { ok: true };
+}
+
+export async function listCsvSchedules() {
+  return db
+    .select()
+    .from(csvSchedules)
+    .orderBy(csvSchedules.createdAt);
+}
+
+function computeNextRun(frequency: "daily" | "weekly"): Date {
+  const d = new Date();
+  d.setUTCHours(13, 0, 0, 0); // same time as reminder cron
+  if (frequency === "daily") {
+    if (d <= new Date()) d.setUTCDate(d.getUTCDate() + 1);
+  } else {
+    // next Monday
+    const day = d.getUTCDay(); // 0=Sun
+    const daysUntilMonday = day === 0 ? 1 : 8 - day;
+    d.setUTCDate(d.getUTCDate() + daysUntilMonday);
+  }
+  return d;
 }

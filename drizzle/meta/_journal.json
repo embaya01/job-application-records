@@ -16,5 +16,12 @@
       "tag": "0001_v2_0_reminders_jd_recruiter",
       "breakpoints": true
     }
+    ,{
+      "idx": 2,
+      "version": "7",
+      "when": 1749600000000,
+      "tag": "0002_csv_schedules",
+      "breakpoints": true
+    }
   ]
 }

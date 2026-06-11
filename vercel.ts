@@ -11,5 +11,10 @@ export const config: VercelConfig = {
       path: "/api/cron/reminders",
       schedule: "0 13 * * *",
     },
+    {
+      // Re-scan saved CSV schedules daily at 13:05 UTC (just after reminders).
+      path: "/api/cron/csv-import",
+      schedule: "5 13 * * *",
+    },
   ],
 };
