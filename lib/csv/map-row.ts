@@ -11,21 +11,22 @@ export type MappedRow =
 /**
  * Convert a raw CSV row (any header casing) to a NewApplication.
  * Returns { ok: false } with a reason when required fields are missing / invalid.
+ * Values that are blank or literally "Unknown" are treated as absent.
  */
 export function mapRow(raw: Record<string, string>, rowIndex: number): MappedRow {
   const r = normalisedRow(raw);
 
   const title = r.title?.trim();
   const company = r.company?.trim();
-  const url = r.url?.trim();
+  // Fall back to external_job_link if job_link (url) is empty
+  const url = r.url?.trim() || r.external_job_link?.trim() || "";
 
   if (!title) return { ok: false, error: { row: rowIndex, reason: "missing title" } };
   if (!company) return { ok: false, error: { row: rowIndex, reason: "missing company" } };
   if (!url) return { ok: false, error: { row: rowIndex, reason: "missing url" } };
 
-  // Validate URL shape (permissive — just needs a scheme)
   try { new URL(url); } catch {
-    return { ok: false, error: { row: rowIndex, reason: `invalid url: ${url}` } };
+    return { ok: false, error: { row: rowIndex, reason: "invalid url: " + url } };
   }
 
   // appliedAt
@@ -69,9 +70,9 @@ export function mapRow(raw: Record<string, string>, rowIndex: number): MappedRow
     ...(r.source?.trim() ? { source: r.source.trim() } : {}),
     ...(r.notes?.trim() ? { notes: r.notes.trim() } : {}),
     ...(r.job_description?.trim() ? { jobDescription: r.job_description.trim() } : {}),
-    ...(r.recruiter_name?.trim() ? { recruiterName: r.recruiter_name.trim() } : {}),
-    ...(r.recruiter_email?.trim() ? { recruiterEmail: r.recruiter_email.trim() } : {}),
-    ...(r.recruiter_url?.trim() ? { recruiterUrl: r.recruiter_url.trim() } : {}),
+    ...(present(r.recruiter_name) ? { recruiterName: r.recruiter_name!.trim() } : {}),
+    ...(present(r.recruiter_email) ? { recruiterEmail: r.recruiter_email!.trim() } : {}),
+    ...(present(r.recruiter_url) ? { recruiterUrl: r.recruiter_url!.trim() } : {}),
     ...(salaryMin !== undefined ? { salaryMin } : {}),
     ...(salaryMax !== undefined ? { salaryMax } : {}),
     ...(salaryCurrency ? { salaryCurrency } : {}),
@@ -83,9 +84,14 @@ export function mapRow(raw: Record<string, string>, rowIndex: number): MappedRow
   return { ok: true, data };
 }
 
+/** Returns true if value exists, is not blank, and is not "Unknown". */
+function present(s: string | undefined): boolean {
+  if (!s?.trim()) return false;
+  return s.trim().toLowerCase() !== "unknown";
+}
+
 function parseIntOrUndef(s: string | undefined): number | undefined {
   if (!s?.trim()) return undefined;
-  // strip currency symbols, commas, spaces
   const n = parseInt(s.replace(/[^0-9]/g, ""), 10);
   return isNaN(n) ? undefined : n;
 }

@@ -24,11 +24,9 @@ export function parseCsv(text: string): Record<string, string>[] {
 }
 
 function splitLines(text: string): string[] {
-  // Handle \r\n and \n
   return text.split(/\r?\n/);
 }
 
-/** Split a single CSV row, respecting quoted fields. */
 function splitRow(row: string): string[] {
   const cells: string[] = [];
   let cur = "";
@@ -39,7 +37,6 @@ function splitRow(row: string): string[] {
     if (inQuote) {
       if (ch === '"') {
         if (row[i + 1] === '"') {
-          // escaped quote
           cur += '"';
           i++;
         } else {
@@ -63,8 +60,6 @@ function splitRow(row: string): string[] {
   return cells;
 }
 
-// ─── Column normalisation ────────────────────────────────────────────────────
-
 const ALIASES: Record<string, string> = {
   // title
   "job title": "title",
@@ -83,6 +78,9 @@ const ALIASES: Record<string, string> = {
   "application_url": "url",
   "job link": "url",
   "posting url": "url",
+  // external job link - kept as its own key so map-row can use it as fallback
+  "external job link": "external_job_link",
+  "external_job_link": "external_job_link",
   // location
   city: "location",
   office: "location",
@@ -110,20 +108,23 @@ const ALIASES: Record<string, string> = {
   // recruiter
   recruiter: "recruiter_name",
   "recruiter name": "recruiter_name",
+  "hr name": "recruiter_name",
+  "hr_name": "recruiter_name",
   "recruiter email": "recruiter_email",
+  "hr link": "recruiter_url",
+  "hr_link": "recruiter_url",
+  "hr url": "recruiter_url",
   // notes
   comments: "notes",
   comment: "notes",
   description: "notes",
 };
 
-/** Normalise a raw CSV header to a canonical field name. */
 export function normaliseHeader(raw: string): string {
   const lower = raw.trim().toLowerCase();
   return ALIASES[lower] ?? lower.replace(/\s+/g, "_");
 }
 
-/** Remap all row keys using normaliseHeader. */
 export function normalisedRow(raw: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) {
