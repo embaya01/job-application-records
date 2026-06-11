@@ -1,63 +1,81 @@
 /**
- * Minimal RFC-4180-compatible CSV parser.
- * Returns an array of row objects keyed by the header row.
+ * RFC-4180-compatible CSV parser that correctly handles multi-line quoted fields.
+ * Parses character-by-character so quoted newlines are treated as field content,
+ * not row separators.
  */
 export function parseCsv(text: string): Record<string, string>[] {
-  const lines = splitLines(text);
-  if (lines.length < 2) return [];
+  const rows = parseRows(text.replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
+  if (rows.length < 2) return [];
 
-  const headers = splitRow(lines[0]).map((h) => h.trim().toLowerCase());
-  const rows: Record<string, string>[] = [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  const out: Record<string, string>[] = [];
 
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    const cells = splitRow(line);
+  for (let i = 1; i < rows.length; i++) {
+    const cells = rows[i];
+    // skip completely empty rows
+    if (cells.length === 1 && cells[0].trim() === "") continue;
     const obj: Record<string, string> = {};
     for (let j = 0; j < headers.length; j++) {
       obj[headers[j]] = cells[j]?.trim() ?? "";
     }
-    rows.push(obj);
+    out.push(obj);
   }
 
-  return rows;
+  return out;
 }
 
-function splitLines(text: string): string[] {
-  return text.split(/\r?\n/);
-}
-
-function splitRow(row: string): string[] {
-  const cells: string[] = [];
-  let cur = "";
+/** Parse entire CSV text into a 2-D array of strings. */
+function parseRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
   let inQuote = false;
+  let i = 0;
 
-  for (let i = 0; i < row.length; i++) {
-    const ch = row[i];
+  while (i < text.length) {
+    const ch = text[i];
+
     if (inQuote) {
       if (ch === '"') {
-        if (row[i + 1] === '"') {
-          cur += '"';
-          i++;
+        if (text[i + 1] === '"') {
+          // escaped double-quote
+          cell += '"';
+          i += 2;
         } else {
           inQuote = false;
+          i++;
         }
       } else {
-        cur += ch;
+        // newlines inside quotes are part of the field
+        cell += ch;
+        i++;
       }
     } else {
       if (ch === '"') {
         inQuote = true;
+        i++;
       } else if (ch === ",") {
-        cells.push(cur);
-        cur = "";
+        row.push(cell);
+        cell = "";
+        i++;
+      } else if (ch === "\n") {
+        row.push(cell);
+        cell = "";
+        rows.push(row);
+        row = [];
+        i++;
       } else {
-        cur += ch;
+        cell += ch;
+        i++;
       }
     }
   }
-  cells.push(cur);
-  return cells;
+
+  // flush last cell/row
+  row.push(cell);
+  if (row.some((c) => c !== "")) rows.push(row);
+
+  return rows;
 }
 
 const ALIASES: Record<string, string> = {
@@ -102,9 +120,11 @@ const ALIASES: Record<string, string> = {
   // employment type
   "employment type": "employment_type",
   type: "employment_type",
-  // remote
+  // remote / work style
   "work type": "remote",
   "work_type": "remote",
+  "work style": "remote",
+  "work_style": "remote",
   // recruiter
   recruiter: "recruiter_name",
   "recruiter name": "recruiter_name",
